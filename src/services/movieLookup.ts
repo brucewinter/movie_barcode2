@@ -41,65 +41,45 @@ export async function lookupMovie(barcode: string): Promise<MovieInfo> {
     let productTitle: string | null = null;
 
     const fetchJsonWithCorsFallback = async (url: string, sourceLabel: string) => {
-      // Try direct fetch first
-      try {
-        const res = await fetch(url);
-        if (res.ok) {
-          return await res.json();
-        }
-        debugLogs.push({ label: `${sourceLabel}_error`, error: `HTTP ${res.status}` });
-      } catch (e: any) {
-        debugLogs.push({ label: `${sourceLabel}_error`, error: e?.message || 'Fetch failed' });
-      }
-      
-      // Always try CORS fallback when direct fetch fails
+      // Always use CORS proxy since direct calls often fail
       try {
         const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
-        debugLogs.push({ label: `${sourceLabel}_fallback_attempt`, url: proxyUrl });
-        const res2 = await fetch(proxyUrl);
-        if (res2.ok) {
-          const text = await res2.text();
+        debugLogs.push({ label: `${sourceLabel}_proxy_attempt`, url: proxyUrl });
+        const res = await fetch(proxyUrl);
+        if (res.ok) {
+          const text = await res.text();
           try {
             const data = JSON.parse(text);
-            debugLogs.push({ label: `${sourceLabel}_fallback_success`, data });
+            debugLogs.push({ label: `${sourceLabel}_proxy_success`, data });
             return data;
           } catch (parseError: any) {
-            debugLogs.push({ label: `${sourceLabel}_fallback_parse_error`, error: parseError?.message });
+            debugLogs.push({ label: `${sourceLabel}_proxy_parse_error`, error: parseError?.message });
             return null;
           }
         } else {
-          debugLogs.push({ label: `${sourceLabel}_fallback_error`, error: `HTTP ${res2.status}` });
+          debugLogs.push({ label: `${sourceLabel}_proxy_error`, error: `HTTP ${res.status}` });
         }
       } catch (e: any) {
-        debugLogs.push({ label: `${sourceLabel}_fallback_error`, error: e?.message || 'Fallback fetch failed' });
+        debugLogs.push({ label: `${sourceLabel}_proxy_error`, error: e?.message || 'Proxy fetch failed' });
       }
       return null;
     };
 
     const fetchTextWithCorsFallback = async (url: string, sourceLabel: string) => {
-      // Try direct fetch first
-      try {
-        const res = await fetch(url);
-        if (res.ok) return await res.text();
-        debugLogs.push({ label: `${sourceLabel}_error`, error: `HTTP ${res.status}` });
-      } catch (e: any) {
-        debugLogs.push({ label: `${sourceLabel}_error`, error: e?.message || 'Fetch failed' });
-      }
-      
-      // Always try CORS fallback when direct fetch fails
+      // Always use CORS proxy since direct calls often fail
       try {
         const proxyUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`;
-        debugLogs.push({ label: `${sourceLabel}_fallback_attempt`, url: proxyUrl });
-        const res2 = await fetch(proxyUrl);
-        if (res2.ok) {
-          const text = await res2.text();
-          debugLogs.push({ label: `${sourceLabel}_fallback_success`, length: text.length });
+        debugLogs.push({ label: `${sourceLabel}_proxy_attempt`, url: proxyUrl });
+        const res = await fetch(proxyUrl);
+        if (res.ok) {
+          const text = await res.text();
+          debugLogs.push({ label: `${sourceLabel}_proxy_success`, length: text.length });
           return text;
         } else {
-          debugLogs.push({ label: `${sourceLabel}_fallback_error`, error: `HTTP ${res2.status}` });
+          debugLogs.push({ label: `${sourceLabel}_proxy_error`, error: `HTTP ${res.status}` });
         }
       } catch (e: any) {
-        debugLogs.push({ label: `${sourceLabel}_fallback_error`, error: e?.message || 'Fallback fetch failed' });
+        debugLogs.push({ label: `${sourceLabel}_proxy_error`, error: e?.message || 'Proxy fetch failed' });
       }
       return null;
     };

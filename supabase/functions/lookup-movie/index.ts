@@ -28,26 +28,39 @@ serve(async (req) => {
     }
 
     // Step 1: Look up the barcode to get product info
-    const upcResponse = await fetch(`https://api.upcitemdb.com/prod/trial/lookup?upc=${barcode}`)
+    // UPCItemDB removed due to CORS issues - using fallback sources only
+    let productTitle = `Barcode: ${barcode}`
     
-    if (!upcResponse.ok) {
-      throw new Error('Failed to lookup barcode')
-    }
-
-    const upcData = await upcResponse.json()
-    
-    if (!upcData.items || upcData.items.length === 0) {
-      return new Response(
-        JSON.stringify({ error: 'No product found for this barcode' }),
-        { 
-          status: 404, 
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' } 
+    // Try OpenFoodFacts as primary source (CORS-friendly)
+    try {
+      const offResponse = await fetch(`https://world.openfoodfacts.org/api/v0/product/${barcode}.json`)
+      if (offResponse.ok) {
+        const offData = await offResponse.json()
+        if (offData?.product?.product_name) {
+          productTitle = offData.product.product_name
+          console.log('lookup-movie: OpenFoodFacts success', { title: productTitle })
         }
-      )
+      }
+    } catch (e) {
+      console.log('OpenFoodFacts lookup failed:', e)
     }
-
-    const product = upcData.items[0]
-    const productTitle = product.title
+    
+    // Try barcode.monster as secondary source
+    if (productTitle === `Barcode: ${barcode}`) {
+      try {
+        const bmResponse = await fetch(`https://barcode.monster/api/${encodeURIComponent(barcode)}`)
+        if (bmResponse.ok) {
+          const bmData = await bmResponse.json()
+          const title = bmData?.product || bmData?.name || bmData?.title || bmData?.description
+          if (title) {
+            productTitle = title
+            console.log('lookup-movie: barcode.monster success', { title: productTitle })
+          }
+        }
+      } catch (e) {
+        console.log('barcode.monster lookup failed:', e)
+      }
+    }
 
 // Step 2: Search for movie using the product title
 // Extract movie title from product title (remove format info like "DVD", "Blu-ray", etc.) and vendor/category noise
